@@ -147,12 +147,13 @@ test('sitemap is a reciprocal cluster of every locale and generated pages cannot
     const expected = [CONTENT_UPDATED_AT, LOCALE_CONTENT_UPDATED_AT[locale] ?? ''].sort().at(-1);
     assert.deepEqual([...block[1].matchAll(/<lastmod>([^<]*)<\/lastmod>/g)].map((match) => match[1]), [expected], loc);
   }
-  for (const [name, value] of [['CONTENT_UPDATED_AT', CONTENT_UPDATED_AT], ...Object.entries(LOCALE_CONTENT_UPDATED_AT)]) {
-    assert.ok(name === 'CONTENT_UPDATED_AT' || LOCALES.includes(name), `unknown locale in LOCALE_CONTENT_UPDATED_AT: ${name}`);
-    // A real calendar date (2026-02-30 is rejected) that is not in the future.
+  for (const name of Object.keys(LOCALE_CONTENT_UPDATED_AT)) assert.ok(LOCALES.includes(name), `unknown locale in LOCALE_CONTENT_UPDATED_AT: ${name}`);
+  for (const [name, value] of [['CONTENT_UPDATED_AT', CONTENT_UPDATED_AT], ...Object.entries(LOCALE_CONTENT_UPDATED_AT).map(([locale, date]) => [`LOCALE_CONTENT_UPDATED_AT.${locale}`, date])]) {
+    // A real calendar date (2026-02-30 is rejected) that is not in the future. "Today" is the editor's local date, so allow
+    // the earliest time zone (UTC+14) instead of cutting off at UTC midnight.
     const parsed = new Date(`${value}T00:00:00Z`);
     assert.equal(Number.isNaN(parsed.getTime()) ? '' : parsed.toISOString().slice(0, 10), value, `${name} must be a valid YYYY-MM-DD date`);
-    assert.ok(parsed.getTime() <= Date.now(), `${name} must not be in the future`);
+    assert.ok(parsed.getTime() <= Date.now() + 14 * 3600 * 1000, `${name} must not be in the future`);
   }
 });
 

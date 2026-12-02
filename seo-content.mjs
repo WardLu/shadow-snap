@@ -23,7 +23,7 @@ export const LOCALES = Object.keys(LOCALE_CONFIG);
 export const DEFAULT_LOCALE = 'en';
 // Date (YYYY-MM-DD) of the last substantive change to page content: copy, features, FAQ or facts in the structured data
 // (including softwareVersion). sitemap.xml <lastmod> is derived from these dates; never use build or deploy time.
-// A change that affects every locale (shared layout, structured data, version) updates CONTENT_UPDATED_AT.
+// A substantive change that affects every locale (shared copy structure, structured-data facts, version) updates CONTENT_UPDATED_AT.
 // A change to one locale's copy only adds or updates that locale in LOCALE_CONTENT_UPDATED_AT, so the other URLs keep their date.
 // Do not change either for typo, style or layout fixes.
 export const CONTENT_UPDATED_AT = '2026-11-23';

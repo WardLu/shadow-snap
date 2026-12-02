@@ -31,8 +31,8 @@
 
 ## 页面更新日期
 
-- 页面内容（文案、功能说明、FAQ、结构化数据里的事实，含随版本号变化的 `softwareVersion`）有实质变化时，在同一个 PR 里改 `seo-content.mjs` 的日期，再运行 `npm run seo:generate`：影响所有语言的改动（共用版式、结构化数据、版本号）改 `CONTENT_UPDATED_AT`；只改某一种语言的文案时，在 `LOCALE_CONTENT_UPDATED_AT` 里给该语言写当天日期，其他语言的日期不动。`sitemap.xml` 每个地址的 `<lastmod>` 取两者中较晚的一个。
-- 只改错别字、样式、排版、字体或发布脚本时不改日期；不要用构建或部署时间。`tests/seo/static-seo.test.mjs` 检查每个地址都有正确的日期，且日期是真实存在、不晚于今天的日历日期。
+- 页面内容（文案、功能说明、FAQ、结构化数据里的事实，含随版本号变化的 `softwareVersion`）有实质变化时，在同一个 PR 里改 `seo-content.mjs` 的日期，再运行 `npm run seo:generate`：影响所有语言的实质改动（共用的文案结构、结构化数据里的事实、版本号）改 `CONTENT_UPDATED_AT`；只改某一种语言的文案时，在 `LOCALE_CONTENT_UPDATED_AT` 里给该语言写当天日期，其他语言的日期不动。`sitemap.xml` 每个地址的 `<lastmod>` 取两者中较晚的一个。
+- 只改错别字、样式、排版、字体或发布脚本时不改日期；不要用构建或部署时间。`tests/seo/static-seo.test.mjs` 检查每个地址都有正确的日期，且日期是真实存在、不晚于今天（按编辑者当地日期）的日历日期。
 
 ## 权威入口
 
