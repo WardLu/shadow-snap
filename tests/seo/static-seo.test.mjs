@@ -3,7 +3,7 @@ import { readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { CONTENT_UPDATED_AT, LOCALES, SEO, escapeHtml, hreflangEntries } from '../../seo-content.mjs';
+import { CONTENT_UPDATED_AT, LOCALE_CONTENT_UPDATED_AT, LOCALES, SEO, escapeHtml, hreflangEntries } from '../../seo-content.mjs';
 import { checkLocalizedPages, renderPage } from '../../scripts/seo/generate-localized-pages.mjs';
 import { expectedContentSecurityPolicy, validateStaticSite } from '../../scripts/validate-static-site.mjs';
 import { copySite } from './site-copy.mjs';
@@ -141,11 +141,19 @@ test('sitemap is a reciprocal cluster of every locale and generated pages cannot
   for (const block of blocks) {
     const alternates = [...block[1].matchAll(/hreflang="([^"]+)" href="([^"]+)"/g)].map((match) => [match[1], match[2]]);
     assert.deepEqual(alternates, hreflangEntries());
-    // Every URL carries a lastmod taken from the content date, so crawlers can tell when the page changed.
-    assert.deepEqual([...block[1].matchAll(/<lastmod>([^<]*)<\/lastmod>/g)].map((match) => match[1]), [CONTENT_UPDATED_AT]);
+    // Every URL carries a lastmod taken from the content dates, so crawlers can tell when the page changed.
+    const loc = block[1].match(/<loc>([^<]+)<\/loc>/)[1];
+    const locale = LOCALES.find((item) => SEO[item].url === loc);
+    const expected = [CONTENT_UPDATED_AT, LOCALE_CONTENT_UPDATED_AT[locale] ?? ''].sort().at(-1);
+    assert.deepEqual([...block[1].matchAll(/<lastmod>([^<]*)<\/lastmod>/g)].map((match) => match[1]), [expected], loc);
   }
-  assert.match(CONTENT_UPDATED_AT, /^\d{4}-\d{2}-\d{2}$/);
-  assert.ok(new Date(`${CONTENT_UPDATED_AT}T00:00:00Z`).getTime() <= Date.now(), 'CONTENT_UPDATED_AT must not be in the future');
+  for (const [name, value] of [['CONTENT_UPDATED_AT', CONTENT_UPDATED_AT], ...Object.entries(LOCALE_CONTENT_UPDATED_AT)]) {
+    assert.ok(name === 'CONTENT_UPDATED_AT' || LOCALES.includes(name), `unknown locale in LOCALE_CONTENT_UPDATED_AT: ${name}`);
+    // A real calendar date (2026-02-30 is rejected) that is not in the future.
+    const parsed = new Date(`${value}T00:00:00Z`);
+    assert.equal(Number.isNaN(parsed.getTime()) ? '' : parsed.toISOString().slice(0, 10), value, `${name} must be a valid YYYY-MM-DD date`);
+    assert.ok(parsed.getTime() <= Date.now(), `${name} must not be in the future`);
+  }
 });
 
 test('generated-output gate rejects a stale English FAQ, a missing English page and a missing 404 page', async () => {
