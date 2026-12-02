@@ -2,7 +2,7 @@
 // Full-history secret scan for the local gate (shadow-devkit docs/standards/ci-local-gate.md section 2).
 // Copy this file unchanged to scripts/ci/secrets-scan.mjs and list it in config/local-ci.json:
 //   ["node", "scripts/ci/secrets-scan.mjs", "git", "--no-banner", "--redact",
-//    "--log-opts=--all --full-history --diff-filter=tuxdb --diff-merges=remerge", "."]
+//    "--log-opts=--exclude=refs/t3/orchestration-v2/checkpoints/* --all --full-history --diff-filter=tuxdb --diff-merges=remerge", "."]
 // The arguments after the script are gitleaks arguments.
 //
 // Why a wrapper: gitleaks 8.30.1 keeps exit code 0 when git fails while producing the history. A line git prints
@@ -18,7 +18,12 @@ import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-export const MERGE_LOG_OPTS = '--all --full-history --diff-filter=tuxdb --diff-merges=remerge';
+// `--exclude=refs/t3/orchestration-v2/checkpoints/*` leaves out T3 Code's checkpoint refs. Each one snapshots the whole
+// working tree as a child of the real commit, so untracked local reports are added again in every checkpoint
+// (shadow-size 2026-12-02: 62 checkpoints in one day, about 1 GB of patch, scan 8 s -> 1587 s). Branches, tags and
+// remote-tracking refs are still in --all. This assumes the checkpoint refs stay local: a mirror push or a push refspec
+// that covers refs/t3/ would publish commits this scan skips, so recheck the scan range before configuring one.
+export const MERGE_LOG_OPTS = '--exclude=refs/t3/orchestration-v2/checkpoints/* --all --full-history --diff-filter=tuxdb --diff-merges=remerge';
 export const SUPPORTED_GITLEAKS = ['8.30.1'];
 export const INCOMPLETE_EXIT = 2;
 // zerolog console records: "6:30PM DBG message ...". Lines without the prefix continue the record. Records logged

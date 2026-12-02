@@ -11,7 +11,7 @@
         "git",
         "--no-banner",
         "--redact",
-        "--log-opts=--all --full-history --diff-filter=tuxdb --diff-merges=remerge",
+        "--log-opts=--exclude=refs/t3/orchestration-v2/checkpoints/* --all --full-history --diff-filter=tuxdb --diff-merges=remerge",
         "."
       ]
     },
