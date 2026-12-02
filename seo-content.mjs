@@ -21,6 +21,18 @@ export const LOCALES = Object.keys(LOCALE_CONFIG);
 // x-default and the static (no-JS) 404.html use English, as in shadow-portal. The 404's runtime language follows
 // the path prefix instead; see notFoundLocaleFromPath.
 export const DEFAULT_LOCALE = 'en';
+// Date (YYYY-MM-DD) of the last substantive change to page content: copy, features, FAQ or facts in the structured data
+// (including softwareVersion). sitemap.xml <lastmod> is derived from these dates; never use build or deploy time.
+// A substantive change that affects every locale (shared copy structure, structured-data facts, version) updates CONTENT_UPDATED_AT.
+// A change to one locale's copy only adds or updates that locale in LOCALE_CONTENT_UPDATED_AT, so the other URLs keep their date.
+// Do not change either for typo, style or layout fixes.
+export const CONTENT_UPDATED_AT = '2026-11-23';
+export const LOCALE_CONTENT_UPDATED_AT = {};
+// ISO dates compare correctly as strings, so the later of the shared and the locale date wins.
+export const contentUpdatedAt = (locale) => {
+  const own = LOCALE_CONTENT_UPDATED_AT[locale];
+  return own && own > CONTENT_UPDATED_AT ? own : CONTENT_UPDATED_AT;
+};
 const ORIGIN = 'https://snap.shadow.wang';
 const CONTENT_KEYS = ["description","guideTitle","about","introduction","featuresTitle","features","stepsTitle","steps","faqTitle","supportTitle","support","faq"];
 

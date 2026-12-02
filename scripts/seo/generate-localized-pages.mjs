@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { TRANS } from '../../translations.mjs';
-import { DEFAULT_LOCALE, LOCALES, SEO, assertLocaleCompleteness, escapeHtml, guideHtml, hreflangEntries, localeLinksHtml, localizeSchema, ogAlternateLocales } from '../../seo-content.mjs';
+import { DEFAULT_LOCALE, LOCALES, SEO, assertLocaleCompleteness, escapeHtml, guideHtml, hreflangEntries, localeLinksHtml, contentUpdatedAt, localizeSchema, ogAlternateLocales } from '../../seo-content.mjs';
 const packageVersion = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8')).version;
 
 const ALTERNATE_LINKS = /(?:[ \t]*<link rel="alternate" hreflang="[^"]*" href="[^"]*">\n)+/;
@@ -77,7 +77,7 @@ export function renderPage(template, locale) {
 export function renderSitemap() {
   assertLocaleCompleteness();
   const alternates = hreflangEntries().map(([lang, href]) => `    <xhtml:link rel="alternate" hreflang="${lang}" href="${href}"/>`).join('\n');
-  const urls = LOCALES.map((locale) => `  <url>\n    <loc>${SEO[locale].url}</loc>\n${alternates}\n  </url>`).join('\n');
+  const urls = LOCALES.map((locale) => `  <url>\n    <loc>${SEO[locale].url}</loc>\n    <lastmod>${contentUpdatedAt(locale)}</lastmod>\n${alternates}\n  </url>`).join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls}\n</urlset>\n`;
 }
 

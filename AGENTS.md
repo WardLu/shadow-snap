@@ -29,6 +29,11 @@
     - 2026-10-18 起已移除本地 Release Controller（`release:admit` 等子命令、能力令牌、授权摘要、`config/controller-files.sha256`、`release.yml` workflow）。不要恢复这些机制；发布规范以 `shadow-devkit` 为准，用 `devkit check` / `devkit probe` 验证。
   - **发布后逐字节校验**：验收清单由 `scripts/seo/site-artifact-manifest.mjs` 消费静态页面/资产事实源派生，覆盖各语言页 HTML、CSS、JS、导入模块、sitemap、robots、引用的本地品牌资源，以及本地样式表 `url()` 引用的字体（`public/fonts/fonts.css` 与其中的 WOFF2）。`deploy` 之后、`promote` 之前必须通过 HTTP 200、无重定向、MIME 及提交字节比对（失败则中止且保持生产域名不动）；`promote` 后两个生产域名重复同一清单。任何不一致均判失败，不以 HTTP 200 代替提交身份。
 
+## 页面更新日期
+
+- 页面内容（文案、功能说明、FAQ、结构化数据里的事实，含随版本号变化的 `softwareVersion`）有实质变化时，在同一个 PR 里改 `seo-content.mjs` 的日期，再运行 `npm run seo:generate`：影响所有语言的实质改动（共用的文案结构、结构化数据里的事实、版本号）改 `CONTENT_UPDATED_AT`；只改某一种语言的文案时，在 `LOCALE_CONTENT_UPDATED_AT` 里给该语言写当天日期，其他语言的日期不动。`sitemap.xml` 每个地址的 `<lastmod>` 取两者中较晚的一个。
+- 只改错别字、样式、排版、字体或发布脚本时不改日期；不要用构建或部署时间。`tests/seo/static-seo.test.mjs` 检查每个地址都有正确的日期，且日期是真实存在、不晚于今天（按编辑者当地日期）的日历日期。
+
 ## 权威入口
 
 - 产品主页与源码：`index.html`、`script.js`
