@@ -322,6 +322,13 @@ echo "🎉 ${PROJECT_NAME} 生产发布完成，所有生产域名验收通过"
 echo "   线上版本 = 提交 ${HEAD_SHA}（${EXPECTED_BRANCH}，工作区干净）"
 echo "========================================================"
 
+if [ "${SKIP_POST_RELEASE_SEO:-0}" != "1" ] && [ -f "scripts/seo/indexnow-ping.mjs" ]; then
+  echo "👉 发布后 IndexNow 推送..."
+  if ! node scripts/seo/indexnow-ping.mjs --submit; then
+    echo "⚠️ 发布后 IndexNow 推送异常，可稍后手工补跑（生产已切换完成）" >&2
+  fi
+fi
+
 # ------------------------------------------------------------------------------
 # 9. 矩阵事实广播：只有配置 matrixBroadcast: true 的矩阵产品才同步到同级 shadow-portal。
 #    发布已经完成，本步任何失败都只打印警告，不改变退出码。
