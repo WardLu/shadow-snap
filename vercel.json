@@ -28,5 +28,17 @@
         }
       ]
     }
+  ],
+  "rewrites": [
+    {
+      "source": "/ByteDanceVerify.html",
+      "has": [
+        {
+          "type": "host",
+          "value": "sie.shadow.wang"
+        }
+      ],
+      "destination": "/ByteDanceVerify-sie.html"
+    }
   ]
 }
