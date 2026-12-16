@@ -346,8 +346,6 @@ export function runLocalCi({ git = defaultGit, spawn = spawnSync, now = () => ne
   // Route first (docs-only runs a subset, never reused), then tree reuse for a full run; --full skips both.
   const route = full ? null : docsOnlyRoute(docsOnly, headSha, git);
   const selected = route ? checks.filter((check) => docsOnly.run.includes(check.name)) : checks;
-  // 完整路线含构建：先量磁盘，余量不够直接报 disk_space_low，免得构建中途 ENOSPC 只留一行 exit 1。
-  if (!route) diskCheck(root);
   const reused = new Set();
   let source = null;
   const checkEnv = checkEnvironment(environment, env);
@@ -364,6 +362,18 @@ export function runLocalCi({ git = defaultGit, spawn = spawnSync, now = () => ne
       for (const name of treeReuse.reuse) reused.add(name);
       const rerun = checks.filter((check) => !reused.has(check.name)).map((check) => check.name);
       log(`[local-ci] 文件树与 ${source.headSha.slice(0, 7)} 相同，检查清单与工具链一致（${source.completedAt} 通过），复用：${[...reused].join('、')}；重跑：${rerun.join('、')}（--full 可完整重跑）`);
+    }
+  }
+
+  // 完整路线含构建：先量磁盘，余量不够直接报 disk_space_low，免得构建中途 ENOSPC 只留一行 exit 1。
+  // 放在树复用判断之后：复用了其他提交的记录时，构建类检查多半不再跑（但 reuse 之外的检查仍会跑，可能也要写盘），
+  // 余量不足只警告不拦；量不到余量（disk_space_unknown）等其他错误照常中止。
+  if (!route) {
+    try {
+      diskCheck(root);
+    } catch (error) {
+      if (!source || !String(error?.message).startsWith('disk_space_low:')) throw error;
+      log(`[local-ci] ⚠️ ${error.message}；本次复用了 ${source.headSha.slice(0, 7)} 的 ${[...reused].join('、')}，门禁继续执行其余检查，眼下不用清理、不用重跑；若随后报 ENOSPC，再按上面的办法清理后重跑`);
     }
   }
 
