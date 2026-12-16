@@ -134,6 +134,11 @@ echo "   本次发布内容: $(git log -1 --pretty=%s "$HEAD_SHA")"
 #    run-admission-commands.mjs）。npm run ci 与托管 CI 经 config/local-ci.json 的 include 引用同一份。
 # ------------------------------------------------------------------------------
 echo "👉 [4/8] 运行发布准入命令..."
+# 准入会在本次提交上重装依赖、复跑测试，之后再导出上传快照到 TMPDIR，要写上 GB 的文件；余量不够时中途 ENOSPC，
+# 只剩一行 exit 1（2026-12-16 shadow-size）。同时量仓库与 TMPDIR（可能不在同一卷）；失败原因由脚本自己打印。
+# 依赖 scripts/ci/disk-space.mjs（模板 shadow-devkit templates/ci/disk-space.mjs，须与本脚本同批同步）。
+[ -f "$ROOT_DIR/scripts/ci/disk-space.mjs" ] || fail "missing_disk_preflight: 缺少 scripts/ci/disk-space.mjs，从 shadow-devkit templates/ci/disk-space.mjs 同步"
+node "$ROOT_DIR/scripts/ci/disk-space.mjs" "$ROOT_DIR" "${TMPDIR:-/tmp}" || fail "disk_preflight_failed: 见上一行原因（磁盘不足先清理，量不到余量先查路径）"
 node scripts/release/run-admission-commands.mjs
 # Admission commands must not leave the worktree dirty: they were meant to check the committed tree.
 [ -z "$(git status --porcelain --untracked-files=all)" ] || fail "拒绝发布: 准入命令改动了工作区"

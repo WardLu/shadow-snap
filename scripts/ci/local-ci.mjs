@@ -52,6 +52,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { assertFreeSpace } from './disk-space.mjs';
 
 export const CONFIG_PATH = 'config/local-ci.json';
 export const SCHEMA_VERSION = 2;
@@ -331,7 +332,7 @@ export function findReusableRecord({ headSha, treeSha, digest, at, maxAgeMs, too
   return candidates[0] ?? null;
 }
 
-export function runLocalCi({ git = defaultGit, spawn = spawnSync, now = () => new Date(), log = console.log, environment = process.env, full = false, runtime = RUNTIME } = {}) {
+export function runLocalCi({ git = defaultGit, spawn = spawnSync, now = () => new Date(), log = console.log, environment = process.env, full = false, runtime = RUNTIME, diskCheck = assertFreeSpace } = {}) {
   if (worktreeStatus(git) !== '') fail('local_ci_worktree_dirty');
   const root = git(['rev-parse', '--show-toplevel']);
   const headSha = git(['rev-parse', 'HEAD']);
@@ -345,6 +346,8 @@ export function runLocalCi({ git = defaultGit, spawn = spawnSync, now = () => ne
   // Route first (docs-only runs a subset, never reused), then tree reuse for a full run; --full skips both.
   const route = full ? null : docsOnlyRoute(docsOnly, headSha, git);
   const selected = route ? checks.filter((check) => docsOnly.run.includes(check.name)) : checks;
+  // 完整路线含构建：先量磁盘，余量不够直接报 disk_space_low，免得构建中途 ENOSPC 只留一行 exit 1。
+  if (!route) diskCheck(root);
   const reused = new Set();
   let source = null;
   const checkEnv = checkEnvironment(environment, env);
