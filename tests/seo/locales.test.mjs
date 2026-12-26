@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict';
 import { copyFile, readFile, rm, writeFile } from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import test from 'node:test';
-import { TRANS } from '../../translations.mjs';
+import { QUOTES, TRANS } from '../../translations.mjs';
 import { DEFAULT_LOCALE, LOCALES, SEO, hreflangEntries, notFoundLocaleFromPath, ogAlternateLocales } from '../../seo-content.mjs';
-import { renderNotFound } from '../../scripts/seo/generate-localized-pages.mjs';
+import { renderNotFound, renderPage } from '../../scripts/seo/generate-localized-pages.mjs';
 import { assertNotFoundPage, validateStaticSite } from '../../scripts/validate-static-site.mjs';
 import { siteArtifactManifest } from '../../scripts/seo/site-artifact-manifest.mjs';
 import { copySite, tempRoot } from './site-copy.mjs';
@@ -152,4 +151,43 @@ test('a 404 whose external module is missing fails the asset check', async () =>
   await rm(path.join(root, 'not-found.mjs'));
   await assert.rejects(validateStaticSite(root), /static_asset_missing:not-found\.mjs/);
   await rm(root, { recursive: true });
+});
+
+test('the initial editor gets its own messages and quotes without eager locale modules', async () => {
+  const source = await readFile(path.join(repoRoot, 'script.js'), 'utf8');
+  assert.doesNotMatch(source, /^\s*import\s+.*(?:translations|seo-content)\.mjs/m);
+  const keys = [...source.matchAll(/this\.t\('([^']+)'\)/g)].map(match => match[1]);
+  assert.ok(keys.includes('default_text') && keys.includes('toast_invalid_file'));
+  for (const locale of LOCALES) {
+    const html = await readFile(pagePath(locale), 'utf8');
+    const data = html.match(/<script id="editor-copy" type="application\/json">([^<]*)<\/script>/);
+    assert.ok(data, locale);
+    const copy = JSON.parse(data[1]);
+    assert.equal(copy.locale, locale);
+    for (const key of keys) {
+      assert.ok(TRANS[locale][key], key);
+      assert.equal(copy.messages[key], TRANS[locale][key], locale + '/' + key);
+    }
+    for (const [, key] of html.matchAll(/data-quote="([^"]+)"/g)) {
+      assert.equal(copy.quotes[key], QUOTES[key][locale]);
+    }
+  }
+});
+
+test('static validation follows a lazy import even without a static reference', async () => {
+  const root = await copySite(repoRoot, 'snap-dynamic-');
+  const script = path.join(root, 'script.js');
+  await writeFile(script, await readFile(script, 'utf8') + "\nimport('./missing-locale.mjs');\n");
+  await assert.rejects(validateStaticSite(root), /static_asset_missing:missing-locale\.mjs/);
+});
+
+test('editor data is required and a closing script tag in sample text stays inert', async t => {
+  const template = await readFile(pagePath('zh'), 'utf8');
+  const block = /<script id="editor-copy" type="application\/json">([^<]+)<\/script>/;
+  assert.throws(() => renderPage(template.replace(block, ''), 'en'), /locale_template_required_node:editor-copy/);
+  const original = TRANS.en.default_text;
+  t.after(() => { TRANS.en.default_text = original; });
+  TRANS.en.default_text = 'text </script> <b>still plain text</b> & $&';
+  const html = renderPage(template, 'en');
+  assert.equal(JSON.parse(html.match(block)[1]).messages.default_text, TRANS.en.default_text);
 });

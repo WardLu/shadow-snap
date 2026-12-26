@@ -6,6 +6,8 @@
 (function () {
   'use strict';
 
+  if (location.pathname !== '/') return;
+
   // `/` 自身的语言；匹配不上任何语言时用英文兜底。
   var ROOT_LOCALE = 'zh';
   var FALLBACK_LOCALE = 'en';
@@ -67,53 +69,12 @@
     }
   }
 
-  // history.state 标记：站内选过的语言在刷新后仍生效。标记只写在当前历史条目上，不是存储。
-  var CHOSEN_KEY = 'shadowLocaleChosen';
-
-  function isChosen(state) {
-    return !!(state && state[CHOSEN_KEY]);
+  if (BOT.test(navigator.userAgent || '') || (history.state && history.state.shadowLocaleChosen)) return;
+  if (fromSameSite(document.referrer, location.origin)) {
+    // 刷新后仍保留站内手动选择的语言，不写入存储。
+    history.replaceState(Object.assign({}, history.state, { shadowLocaleChosen: true }), '');
+    return;
   }
-
-  // 站内来源进入 `/` 时需要打标记：刷新后 referrer 已不再是站内来源，只能靠这个标记保持语言。
-  function needsMark(env) {
-    return env.pathname === '/' && !BOT.test(env.userAgent || '') && !isChosen(env.state) && fromSameSite(env.referrer, env.origin);
-  }
-
-  // 返回应当跳转到的地址；不需要跳转时返回 null。
-  function decide(env) {
-    if (env.pathname !== '/') return null;
-    if (BOT.test(env.userAgent || '')) return null;
-    if (isChosen(env.state)) return null;
-    if (fromSameSite(env.referrer, env.origin)) return null;
-    var wanted = resolveLocale(browserLanguages(env.navigator));
-    if (wanted === ROOT_LOCALE) return null;
-    return PATHS[wanted] + (env.search || '') + (env.hash || '');
-  }
-
-  globalThis.ShadowSnapLocale = {
-    PATHS: PATHS,
-    matchLocale: matchLocale,
-    resolveLocale: resolveLocale,
-    decide: decide
-  };
-
-  var env = {
-    pathname: location.pathname,
-    search: location.search,
-    hash: location.hash,
-    origin: location.origin,
-    referrer: document.referrer,
-    userAgent: navigator.userAgent,
-    navigator: navigator,
-    state: history.state
-  };
-  // 站内来源进入 `/`：只改当前历史条目的 state（不改 URL，不写存储），刷新后仍不跳。
-  if (needsMark(env)) {
-    var marked = Object.assign({}, history.state);
-    marked[CHOSEN_KEY] = true;
-    history.replaceState(marked, '');
-  }
-  var target = decide(env);
-  // 用 replace 不写历史记录：回退时不会再经过根地址。
-  if (target) location.replace(target);
+  var wanted = resolveLocale(browserLanguages(navigator));
+  if (wanted !== ROOT_LOCALE) location.replace(PATHS[wanted] + location.search + location.hash);
 })();

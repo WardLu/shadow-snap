@@ -48,6 +48,7 @@ export const TRANS = {
       save_wechat_notice: "长按图片即可保存到相册；若保存失败，点右上角「···」→「在浏览器打开」",
       btn_download_original: "下载原图",
       btn_close: "关闭",
+      toast_language_failed: "语言切换失败，请检查网络后重试。",
       toast_invalid_file: "请导入有效的剧照图片文件",
       toast_file_too_large: "图片体积过大（上限 {limit}），请压缩后再导入",
       toast_quote_applied: "已载入经典电影台词",
@@ -154,6 +155,7 @@ export const TRANS = {
       save_wechat_notice: "Long-press the image to save it. If that fails, tap ··· at the top right and choose “Open in browser”.",
       btn_download_original: "Download",
       btn_close: "Close",
+      toast_language_failed: "Could not switch languages. Check your connection and try again.",
       toast_invalid_file: "Please import a valid image file.",
       toast_file_too_large: "Image is too large ({limit} limit); please compress it first",
       toast_quote_applied: "Classic movie line applied",
@@ -260,6 +262,7 @@ export const TRANS = {
       save_wechat_notice: "長按圖片即可儲存到相簿；若儲存失敗，點右上角「···」→「在瀏覽器開啟」",
       btn_download_original: "下載原圖",
       btn_close: "關閉",
+      toast_language_failed: "無法切換語言，請檢查網路連線後再試。",
       toast_invalid_file: "請匯入有效的劇照圖片檔案",
       toast_file_too_large: "圖片體積過大（上限 {limit}），請壓縮後再匯入",
       toast_quote_applied: "已載入經典電影臺詞",
@@ -366,6 +369,7 @@ export const TRANS = {
       save_wechat_notice: "画像を長押しして保存してください。失敗する場合は、右上の「···」をタップして「ブラウザで開く」を選んでください。",
       btn_download_original: "ダウンロード",
       btn_close: "閉じる",
+      toast_language_failed: "言語を切り替えられませんでした。接続を確認してもう一度お試しください。",
       toast_invalid_file: "有効な画像ファイルを読み込んでください。",
       toast_file_too_large: "画像サイズが上限（{limit}）を超えています。先に圧縮してください",
       toast_quote_applied: "名作映画の台詞を適用しました",
@@ -472,6 +476,7 @@ export const TRANS = {
       save_wechat_notice: "이미지를 길게 눌러 저장하세요. 실패하면 오른쪽 위의 ··· 를 누르고 “브라우저에서 열기”를 선택하세요.",
       btn_download_original: "다운로드",
       btn_close: "닫기",
+      toast_language_failed: "언어를 변경할 수 없습니다. 네트워크 연결을 확인하고 다시 시도하세요.",
       toast_invalid_file: "올바른 이미지 파일을 가져와 주세요.",
       toast_file_too_large: "이미지가 너무 큽니다(제한 {limit}). 먼저 압축해 주세요.",
       toast_quote_applied: "명대사를 적용했습니다",
@@ -578,6 +583,7 @@ export const TRANS = {
       save_wechat_notice: "Mantén pulsada la imagen para guardarla. Si falla, toca ··· arriba a la derecha y elige «Abrir en el navegador».",
       btn_download_original: "Descargar",
       btn_close: "Cerrar",
+      toast_language_failed: "No se pudo cambiar el idioma. Comprueba tu conexión e inténtalo de nuevo.",
       toast_invalid_file: "Importa un archivo de imagen válido.",
       toast_file_too_large: "La imagen es demasiado grande (límite: {limit}); compriméla antes de importarla.",
       toast_quote_applied: "Frase clásica de película aplicada",
@@ -684,6 +690,7 @@ export const TRANS = {
       save_wechat_notice: "Pressione e segure a imagem para salvá-la. Se não funcionar, toque em ··· no canto superior direito e escolha “Abrir no navegador”.",
       btn_download_original: "Baixar",
       btn_close: "Fechar",
+      toast_language_failed: "Não foi possível mudar o idioma. Verifique a conexão e tente novamente.",
       toast_invalid_file: "Importe um arquivo de imagem válido.",
       toast_file_too_large: "A imagem é grande demais (limite de {limit}). Comprima-a primeiro.",
       toast_quote_applied: "Fala clássica de filme aplicada",
@@ -790,6 +797,7 @@ export const TRANS = {
       save_wechat_notice: "Appuyez longuement sur l’image pour l’enregistrer. Si cela échoue, touchez ··· en haut à droite et choisissez “Ouvrir dans le navigateur”.",
       btn_download_original: "Télécharger",
       btn_close: "Fermer",
+      toast_language_failed: "Impossible de changer de langue. Vérifiez votre connexion et réessayez.",
       toast_invalid_file: "Veuillez importer un fichier image valide.",
       toast_file_too_large: "L’image est trop lourde (limite : {limit}) ; veuillez d’abord la compresser.",
       toast_quote_applied: "Réplique de film classique appliquée",
@@ -896,6 +904,7 @@ export const TRANS = {
       save_wechat_notice: "Halten Sie das Bild gedrückt, um es zu speichern. Falls das fehlschlägt, tippen Sie oben rechts auf ··· und wählen Sie „Im Browser öffnen“.",
       btn_download_original: "Herunterladen",
       btn_close: "Schließen",
+      toast_language_failed: "Die Sprache konnte nicht geändert werden. Prüfe deine Verbindung und versuche es erneut.",
       toast_invalid_file: "Bitte importieren Sie eine gültige Bilddatei.",
       toast_file_too_large: "Bild ist zu groß (Limit {limit}). Bitte komprimieren Sie es zuerst.",
       toast_quote_applied: "Klassische Filmzeile übernommen",
@@ -1002,6 +1011,7 @@ export const TRANS = {
       save_wechat_notice: "Нажмите и удерживайте изображение, чтобы сохранить его. Если это не получилось, нажмите ··· в правом верхнем углу и выберите «Открыть в браузере».",
       btn_download_original: "Скачать",
       btn_close: "Закрыть",
+      toast_language_failed: "Не удалось сменить язык. Проверьте подключение и повторите попытку.",
       toast_invalid_file: "Пожалуйста, импортируйте корректный файл изображения.",
       toast_file_too_large: "Изображение слишком большое (лимит {limit}). Сначала сожмите его.",
       toast_quote_applied: "Классическая реплика из фильма применена",
@@ -1108,6 +1118,7 @@ export const TRANS = {
       save_wechat_notice: "Tekan lama gambar untuk menyimpannya. Jika gagal, ketuk ··· di kanan atas lalu pilih “Buka di browser”.",
       btn_download_original: "Unduh",
       btn_close: "Tutup",
+      toast_language_failed: "Bahasa tidak dapat diubah. Periksa koneksi Anda dan coba lagi.",
       toast_invalid_file: "Silakan impor file gambar yang valid.",
       toast_file_too_large: "Ukuran gambar melebihi batas ({limit}); silakan kompres terlebih dahulu",
       toast_quote_applied: "Kutipan film klasik diterapkan",
@@ -1214,6 +1225,7 @@ export const TRANS = {
       save_wechat_notice: "اضغط مطولاً على الصورة لحفظها. إذا تعذّر ذلك، فاضغط على ··· في الأعلى يميناً واختر «فتح في المتصفح».",
       btn_download_original: "تنزيل",
       btn_close: "إغلاق",
+      toast_language_failed: "تعذّر تغيير اللغة. تحقّق من اتصالك بالإنترنت وحاول مجددًا.",
       toast_invalid_file: "يرجى استيراد ملف صورة صالح.",
       toast_file_too_large: "الصورة كبيرة جداً (الحد {limit})؛ يرجى ضغطها أولاً",
       toast_quote_applied: "تم تطبيق عبارة الفيلم الكلاسيكية",
@@ -1337,3 +1349,11 @@ export const QUOTES = {
     ar: "إن لم أرَك مجدداً،\nنهاراً سعيداً، ومساءً سعيداً، وليلة سعيدة!",
   },
 };
+
+// Only strings needed after the static page has rendered. The language switch uses the same projection.
+export function editorCopy(locale) {
+  const messages = Object.fromEntries(Object.entries(TRANS[locale]).filter(([key]) =>
+    key.startsWith('toast_') || ['default_text', 'stage_ready', 'stage_loaded'].includes(key)));
+  const quotes = Object.fromEntries(Object.entries(QUOTES).map(([key, lines]) => [key, lines[locale]]));
+  return { locale, messages, quotes };
+}

@@ -1,10 +1,11 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { TRANS } from '../../translations.mjs';
+import { TRANS, editorCopy } from '../../translations.mjs';
 import { DEFAULT_LOCALE, LOCALES, SEO, assertLocaleCompleteness, escapeHtml, guideHtml, hreflangEntries, localeLinksHtml, contentUpdatedAt, localizeSchema, ogAlternateLocales } from '../../seo-content.mjs';
 const packageVersion = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8')).version;
 
+const EDITOR_COPY = /<script id="editor-copy" type="application\/json">[\s\S]*?<\/script>/g;
 const ALTERNATE_LINKS = /(?:[ \t]*<link rel="alternate" hreflang="[^"]*" href="[^"]*">\n)+/;
 const OG_ALTERNATES = /(?:[ \t]*<meta property="og:locale:alternate" content="[^"]*">\n)+/;
 const LANG_SELECT = /(<select id="lang-select"[^>]*>)[\s\S]*?(<\/select>)/;
@@ -15,6 +16,7 @@ export function renderPage(template, locale) {
   assertLocaleCompleteness();
   if (!SEO[locale]) throw new Error(`unsupported_locale:${locale}`);
   for (const [name, pattern] of [
+    ['editor-copy', EDITOR_COPY],
     ['html', /<html\b/g], ['canonical', /<link rel="canonical"(?=\s|>)/g],
     ['application-schema', /<script id="shadow-snap-structured-data" type="application\/ld\+json">/g],
     ['faq-schema', /<script id="shadow-snap-geo-data" type="application\/ld\+json">/g],
@@ -71,6 +73,9 @@ export function renderPage(template, locale) {
     .replace(/(data-xinquji-badge src="[^"]*?lang=)[a-z]+/, (_, open) => `${open}${s.lang.startsWith('zh') ? 'zh' : 'en'}`)
     .replace(/(<textarea id="subtitle-text" placeholder=")[^"]+/, (_, open) => `${open}${escapeHtml(t.placeholder_text)}`)
     .replace(/(<input type="text" id="wm-text" value=")[^"]+/, (_, open) => `${open}${escapeHtml(t.default_wm)}`);
+  // JSON is inert data. Escape '<' so even a literal closing script tag stays inside the string.
+  const copy = JSON.stringify(editorCopy(locale)).replaceAll('<', '\\u003c');
+  html = html.replace(EDITOR_COPY, () => `<script id="editor-copy" type="application/json">${copy}</script>`);
   return html.replace(/[\t ]+$/gm, '');
 }
 

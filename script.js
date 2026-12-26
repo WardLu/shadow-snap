@@ -3,9 +3,6 @@
  * 纯本地浏览器 Canvas 院线级台词切割与拼接引擎
  */
 
-import { QUOTES, TRANS } from "./translations.mjs";
-import { applyLocaleSeo, localeFromPath, SEO } from "./seo-content.mjs";
-
 const STYLE_PRESETS = {
     nolan: {
         fontColor: "#ffffff",
@@ -42,11 +39,15 @@ const STYLE_PRESETS = {
 const MAX_UPLOAD_BYTES = 30 * 1024 * 1024;
 // 导出前等待字幕字体切片的上限；低于 canvasToBlob 的 4 秒兜底，避免弱网时导出无响应。
 const FONT_WAIT_MS = 2000;
+// 极窄长图即使面积很小，单边过长也可能无法编码为 PNG。
+const MAX_CANVAS_SIDE = 32767;
 
-class CinemaStudio {
+function isTouchDevice() {
+    return window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+}
+
+export class CinemaStudio {
     constructor() {
-        this.currentLang = 'zh';
-
         // 画布与核心 DOM
         this.canvas = document.getElementById('subtitle-canvas');
         this.ctx = this.canvas.getContext('2d');
@@ -114,26 +115,17 @@ class CinemaStudio {
     }
 
     init() {
-        // 1. 初始化语言
-        this.currentLang = localeFromPath(location.pathname);
-        this.applyLanguage(this.currentLang);
-
-        // 2. 默认台词与水印
+        // 初始页面已按语言生成，首次切换时再加载完整词典和 SEO 数据。
+        this.copy = JSON.parse(document.getElementById('editor-copy').textContent);
+        this.langSelect.value = this.copy.locale;
         this.textInput.value = this.t('default_text');
-        if (this.wmControls.text) {
-            this.wmControls.text.value = this.t('default_wm');
-        }
 
-        // 3. 初始视口状态：展示独立取景框，隐藏未载入的 canvas
-        if (this.canvasWrapper) {
-            this.canvasWrapper.classList.add('hidden');
-        }
-        if (this.dropZone) {
-            this.dropZone.classList.remove('hidden');
-        }
-
-        // 4. 剧照上传与拖拽监听
-        this.imageInput.addEventListener('change', (e) => this.handleFile(e.target.files[0]));
+        // 剧照上传与拖拽监听
+        this.imageInput.addEventListener('change', () => {
+            const file = this.imageInput.files[0];
+            this.imageInput.value = ''; // 解码失败后可再次选择同一文件
+            if (file) this.handleFile(file);
+        });
         this.dropZone.addEventListener('click', () => this.imageInput.click());
 
         ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
@@ -151,11 +143,10 @@ class CinemaStudio {
             this.handleFile(file);
         });
 
-        // 5. 操作按钮
+        // 操作按钮
         this.resetBtn.addEventListener('click', () => this.resetImage());
         this.downloadBtn.addEventListener('click', () => {
-            // download() 内部已覆盖各失败分支并给出提示，这里只兜住意外 reject
-            this.download().catch(() => {});
+            this.download().catch(() => this.showToast(this.t('toast_save_encode_fail')));
         });
 
         if (this.saveCloseBtn) {
@@ -169,20 +160,10 @@ class CinemaStudio {
         }
 
         // 视口缩放模式切换 (适应窗口 vs 1:1 原画)
-        if (this.viewFitBtn && this.viewActualBtn && this.canvasViewport) {
-            this.viewFitBtn.addEventListener('click', () => {
-                this.canvasViewport.classList.remove('mode-actual');
-                this.viewFitBtn.classList.add('active');
-                this.viewActualBtn.classList.remove('active');
-            });
-            this.viewActualBtn.addEventListener('click', () => {
-                this.canvasViewport.classList.add('mode-actual');
-                this.viewActualBtn.classList.add('active');
-                this.viewFitBtn.classList.remove('active');
-            });
-        }
+        this.viewFitBtn.addEventListener('click', () => this.setActualSize(false));
+        this.viewActualBtn.addEventListener('click', () => this.setActualSize(true));
 
-        // 6. 选项卡切换
+        // 选项卡切换
         this.tabBtns.forEach(btn => {
             btn.addEventListener('click', () => {
                 const targetTab = btn.getAttribute('data-tab');
@@ -190,19 +171,19 @@ class CinemaStudio {
             });
         });
 
-        // 7. 经典台词快捷填充
+        // 经典台词快捷填充
         document.querySelectorAll('.quote-chip').forEach(chip => {
             chip.addEventListener('click', () => {
                 const quoteKey = chip.getAttribute('data-quote');
-                if (QUOTES[quoteKey]) {
-                    this.textInput.value = QUOTES[quoteKey][this.currentLang] || QUOTES[quoteKey].en;
+                if (this.copy.quotes[quoteKey]) {
+                    this.textInput.value = this.copy.quotes[quoteKey];
                     this.render();
                     this.showToast(this.t('toast_quote_applied'));
                 }
             });
         });
 
-        // 8. 胶片调色预设
+        // 胶片调色预设
         document.querySelectorAll('.preset-card').forEach(card => {
             card.addEventListener('click', () => {
                 const presetKey = card.getAttribute('data-preset');
@@ -211,7 +192,7 @@ class CinemaStudio {
             });
         });
 
-        // 9. 语言选择切换
+        // 语言选择切换
         this.langSelect.addEventListener('change', () => {
             this.changeLanguage(this.langSelect.value);
         });
@@ -222,13 +203,9 @@ class CinemaStudio {
             event.preventDefault();
             this.changeLanguage(link.dataset.locale);
         });
-        window.addEventListener('popstate', () => {
-            this.currentLang = localeFromPath(location.pathname);
-            this.applyLanguage(this.currentLang);
-            this.render();
-        });
+        window.addEventListener('popstate', () => this.changeLanguage());
 
-        // 10. 实时交互事件绑定
+        // 实时交互事件绑定
         const refreshEvents = ['input', 'change'];
         Object.values(this.controls).forEach(control => {
             if (!control) return;
@@ -262,7 +239,7 @@ class CinemaStudio {
 
         this.updateValueDisplays();
 
-        // 11. 字体异步加载完成后自动补刷一次（不阻塞初始渲染）
+        // 字体异步加载完成后自动补刷一次（不阻塞初始渲染）
         if (document.fonts && document.fonts.ready) {
             document.fonts.ready.then(() => {
                 if (this.originalImage) {
@@ -271,7 +248,7 @@ class CinemaStudio {
             }).catch(() => {});
         }
 
-        // 12. 移动端：编辑台词时收起顶部吸附的预览舞台，
+        // 移动端：编辑台词时收起顶部吸附的预览舞台，
         // 避免软键盘弹出后画布仍在顶部挤占本就有限的编辑高度
         const narrowScreen = window.matchMedia('(max-width: 960px)');
         const syncEditingState = () => {
@@ -320,69 +297,58 @@ class CinemaStudio {
     }
 
     t(key) {
-        return TRANS[this.currentLang][key] || key;
+        return this.copy.messages[key] || key;
     }
 
-    applyLanguage(lang) {
-        // 约定：带图标的控件（导出/清空/视图切换等）必须把 data-i18n 挂在内部文本 <span> 上。
-        // innerText 赋值会清空子节点，挂在按钮上会把同级的 SVG 图标一并抹掉。
-        document.querySelectorAll('[data-i18n]').forEach(el => {
-            const key = el.getAttribute('data-i18n');
-            if (TRANS[lang] && TRANS[lang][key]) {
-                if (key === 'header_title') {
-                    el.innerHTML = TRANS[lang][key];
-                } else {
-                    el.innerText = TRANS[lang][key];
-                }
-            }
-        });
-
-        // 悬停提示与无障碍标签：同样走词条，避免英文界面里残留中文
-        document.querySelectorAll('[data-i18n-title]').forEach(el => {
-            const key = el.getAttribute('data-i18n-title');
-            if (TRANS[lang] && TRANS[lang][key]) {
-                el.title = TRANS[lang][key];
-            }
-        });
-
-        document.querySelectorAll('[data-i18n-aria]').forEach(el => {
-            const key = el.getAttribute('data-i18n-aria');
-            if (TRANS[lang] && TRANS[lang][key]) {
-                el.setAttribute('aria-label', TRANS[lang][key]);
-            }
-        });
-
-        document.querySelectorAll('[data-i18n-alt]').forEach(el => {
-            const key = el.getAttribute('data-i18n-alt');
-            if (TRANS[lang] && TRANS[lang][key]) {
-                el.setAttribute('alt', TRANS[lang][key]);
-            }
-        });
-
-        this.textInput.placeholder = this.t('placeholder_text');
+    async changeLanguage(requested) {
+        // 新选择或浏览器后退优先，慢请求完成后不可覆盖它们。
+        const request = Symbol();
+        this.languageRequest = request;
+        if (requested === this.copy.locale) {
+            this.langSelect.value = requested;
+            return;
+        }
+        let translations, seo;
+        try {
+            [translations, seo] = await Promise.all([import('./translations.mjs'), import('./seo-content.mjs')]);
+        } catch {
+            if (this.languageRequest !== request) return;
+            this.langSelect.value = this.copy.locale;
+            this.showToast(this.t('toast_language_failed'));
+            return;
+        }
+        if (this.languageRequest !== request) return;
+        const lang = requested ?? seo.localeFromPath(location.pathname);
+        if (!seo.LOCALES.includes(lang)) return;
+        const path = seo.SEO[lang].path;
+        if (requested && location.pathname !== path) {
+            const state = path === '/' ? { shadowLocaleChosen: true } : null;
+            history.pushState(state, '', path + location.search + location.hash);
+        }
+        this.copy = translations.editorCopy(lang);
         this.langSelect.value = lang;
-        document.documentElement.lang = SEO[lang].lang;
-        document.documentElement.dir = SEO[lang].dir;
-        applyLocaleSeo(lang);
+        this.applyLanguage(translations.TRANS[lang], seo);
+        this.render();
+    }
 
-        // 更新状态指示文案
-        if (!this.originalImage && this.stageStatus) {
-            this.stageStatus.innerText = this.t('stage_ready');
-        } else if (this.originalImage && this.stageStatus) {
+    applyLanguage(messages, seo) {
+        seo.applyLocaleSeo(this.copy.locale);
+        this.textInput.placeholder = messages.placeholder_text;
+        // 带图标的按钮只替换内部 span，保留 SVG 和无障碍属性。
+        document.querySelectorAll('[data-i18n]').forEach(el => {
+            const key = el.dataset.i18n;
+            if (key === 'header_title') el.innerHTML = messages[key];
+            else el.textContent = messages[key];
+        });
+        for (const [suffix, attribute] of [['title', 'title'], ['aria', 'aria-label'], ['alt', 'alt']]) {
+            const name = 'data-i18n-' + suffix;
+            document.querySelectorAll('[' + name + ']').forEach(el => {
+                el.setAttribute(attribute, messages[el.getAttribute(name)]);
+            });
+        }
+        if (this.originalImage) {
             this.stageStatus.innerText = `${this.t('stage_loaded')} · ${this.originalImage.width} × ${this.originalImage.height}`;
         }
-    }
-
-    changeLanguage(lang) {
-        if (!SEO[lang]) return;
-        this.currentLang = lang;
-        if (location.pathname !== SEO[lang].path) {
-            // 切换到 `/` 时带上 history.state 标记，刷新后仍停在 `/`（见 locale-redirect.js）；这是历史记录状态，不是存储。
-            const state = SEO[lang].path === '/' ? { shadowLocaleChosen: true } : null;
-            history.pushState(state, '', SEO[lang].path + location.search + location.hash);
-        }
-        this.applyLanguage(lang);
-        this.render();
     }
 
     showToast(message) {
@@ -404,7 +370,23 @@ class CinemaStudio {
         if (this.values.wmSize) this.values.wmSize.textContent = this.wmControls.size.value;
     }
 
+    setActualSize(actual) {
+        this.canvasViewport.classList.toggle('mode-actual', actual);
+        this.viewFitBtn.classList.toggle('active', !actual);
+        this.viewActualBtn.classList.toggle('active', actual);
+    }
+
+    cancelPendingImage() {
+        if (!this.pendingImage) return;
+        const img = this.pendingImage;
+        this.pendingImage = null;
+        img.onload = img.onerror = null;
+        URL.revokeObjectURL(img.src);
+        img.removeAttribute('src');
+    }
+
     handleFile(file) {
+        this.cancelPendingImage();
         if (!file || !file.type.startsWith('image/')) {
             this.showToast(this.t('toast_invalid_file'));
             return;
@@ -415,73 +397,55 @@ class CinemaStudio {
             );
             return;
         }
-        const reader = new FileReader();
-        reader.onload = (e) => {
-            const img = new Image();
-            img.onload = () => {
-                this.originalImage = img;
-                this.scaleNoticeShown = false;
-                if (this.dropZone) {
-                    this.dropZone.classList.add('hidden');
-                }
-                if (this.canvasWrapper) {
-                    this.canvasWrapper.classList.remove('hidden');
-                }
-                // 每次载入新剧照时自动恢复为【适应窗口】模式，保证画面与台词一眼看全
-                if (this.canvasViewport && this.viewFitBtn && this.viewActualBtn) {
-                    this.canvasViewport.classList.remove('mode-actual');
-                    this.viewFitBtn.classList.add('active');
-                    this.viewActualBtn.classList.remove('active');
-                }
-                // 若用户尚未手动调节过样式，根据剧照分辨率自适应建议字号与切片高度
-                if (!this.userModifiedStyle && img.width > 900) {
-                    const scale = img.width / 1000;
-                    const autoFontSize = Math.min(80, Math.max(22, Math.round(22 * scale)));
-                    const autoBarHeight = Math.min(160, Math.max(48, Math.round(autoFontSize * 2)));
-                    this.controls.fontSize.value = autoFontSize;
-                    this.controls.barHeight.value = autoBarHeight;
-                    this.updateValueDisplays();
-                }
-                if (this.stageStatus) {
-                    this.stageStatus.innerText = `${this.t('stage_loaded')} · ${img.width} × ${img.height}`;
-                }
-                this.render();
-            };
-            img.src = e.target.result;
+        // 用本地对象地址解码，避免再保留一份整图的 base64 字符串。
+        const img = new Image();
+        this.pendingImage = img;
+        img.onerror = () => {
+            this.cancelPendingImage();
+            this.showToast(this.t('toast_invalid_file'));
         };
-        reader.readAsDataURL(file);
+        img.onload = () => {
+            if (!img.width || !img.height) {
+                img.onerror();
+                return;
+            }
+            this.pendingImage = null;
+            img.onload = img.onerror = null;
+            URL.revokeObjectURL(img.src);
+            this.originalImage = img;
+            this.scaleNoticeShown = false;
+            this.dropZone.classList.add('hidden');
+            this.canvasWrapper.classList.remove('hidden');
+            this.setActualSize(false);
+            if (!this.userModifiedStyle && img.width > 900) {
+                const size = Math.min(80, Math.max(22, Math.round(22 * img.width / 1000)));
+                this.controls.fontSize.value = size;
+                this.controls.barHeight.value = Math.max(48, size * 2);
+                this.updateValueDisplays();
+            }
+            this.stageStatus.innerText = `${this.t('stage_loaded')} · ${img.width} × ${img.height}`;
+            this.render();
+        };
+        img.src = URL.createObjectURL(file);
     }
 
     resetImage() {
+        this.cancelPendingImage();
         this.originalImage = null;
-        this.scaleNoticeShown = false;
-        this.imageInput.value = "";
-        if (this.dropZone) {
-            this.dropZone.classList.remove('hidden');
-        }
-        if (this.canvasWrapper) {
-            this.canvasWrapper.classList.add('hidden');
-        }
-        if (this.canvasViewport && this.viewFitBtn && this.viewActualBtn) {
-            this.canvasViewport.classList.remove('mode-actual');
-            this.viewFitBtn.classList.add('active');
-            this.viewActualBtn.classList.remove('active');
-        }
-        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        this.pendingFontKey = null;
+        this.dropZone.classList.remove('hidden');
+        this.canvasWrapper.classList.add('hidden');
+        this.setActualSize(false);
         this.canvas.width = 0;
         this.canvas.height = 0;
-        if (this.stageStatus) {
-            this.stageStatus.innerText = this.t('stage_ready');
-        }
+        this.stageStatus.innerText = this.t('stage_ready');
     }
 
     // 浏览器画布面积上限：iOS Safari 约 1670 万像素，超出后 drawImage 会静默失败、
     // 得到空白画面；桌面端上限宽松得多。触屏设备留出约 28% 余量（12M 像素），
     // 因为贴着平台上限时编码与导出更容易失败。
     maxCanvasArea() {
-        const coarsePointer = window.matchMedia('(pointer: coarse)').matches;
-        const touchDevice = coarsePointer || (navigator.maxTouchPoints || 0) > 0;
-        return touchDevice ? 12 * 1024 * 1024 : 64 * 1024 * 1024;
+        return isTouchDevice() ? 12 * 1024 * 1024 : 64 * 1024 * 1024;
     }
 
     notifyCanvasScaling(scale) {
@@ -509,7 +473,8 @@ class CinemaStudio {
 
         // 超出平台画布面积上限时整体等比缩小：绘制仍全部走原始图片坐标系，
         // 由变换矩阵完成缩放，后续所有排版数值（字号、切片高度、边距）无需换算。
-        const scale = Math.min(1, Math.sqrt(this.maxCanvasArea() / (imgW * totalHeight)));
+        const scale = Math.min(1, MAX_CANVAS_SIDE / Math.max(imgW, totalHeight),
+            Math.sqrt(this.maxCanvasArea() / (imgW * totalHeight)));
         this.logicalWidth = imgW;
         this.logicalHeight = totalHeight;
         this.canvas.width = Math.max(1, Math.floor(imgW * scale));
@@ -517,7 +482,7 @@ class CinemaStudio {
         this.ctx.setTransform(scale, 0, 0, scale, 0, 0);
         this.notifyCanvasScaling(scale);
 
-        // 1. 绘制背景切片序列（带安全高度裁剪，防止小图/异常尺寸负坐标）
+        // 绘制背景切片序列（带安全高度裁剪，防止小图/异常尺寸负坐标）
         this.ctx.drawImage(this.originalImage, 0, 0);
         if (lines.length > 1) {
             const sliceH = Math.min(barHeight, imgH);
@@ -528,7 +493,7 @@ class CinemaStudio {
             }
         }
 
-        // 2. 绘制电影字幕
+        // 绘制电影字幕
         // 描边改用环绕偏移填充实现：strokeText 会在中文字形尖锐收笔处甩出细刺伪影，
         // lineJoin/miterLimit 无法消除，且描边越粗越明显。
         const outlineWidth = Math.max(2, Math.round(fontSize / 9));
@@ -542,9 +507,10 @@ class CinemaStudio {
         this.ctx.textBaseline = 'middle';
         this.ctx.font = `${fontSize}px ${fontFamily}`;
 
+        // 小图的第一行只占实际可用高度。边距挤满整幅时回退到全宽，避免 fillText 静默跳过。
+        const maxTextWidth = imgW > paddingX * 2 ? imgW - paddingX * 2 : imgW;
         lines.forEach((line, index) => {
-            const textY = index === 0 ? imgH - (barHeight / 2) : imgH + (index - 1) * barHeight + (barHeight / 2);
-            const maxTextWidth = imgW - paddingX * 2;
+            const textY = index === 0 ? imgH - Math.min(imgH, barHeight) / 2 : imgH + (index - 0.5) * barHeight;
 
             this.ctx.fillStyle = strokeColor;
             for (const [offsetX, offsetY] of outlineOffsets) {
@@ -554,10 +520,10 @@ class CinemaStudio {
             this.ctx.fillText(line, imgW / 2, textY, maxTextWidth);
         });
 
-        // 3. 绘制水印
+        // 绘制水印
         this.drawWatermark();
 
-        // 4. 字幕字体按 unicode-range 切片按需加载，画布不会在字体到达后自动重绘：
+        // 字幕字体按 unicode-range 切片按需加载，画布不会在字体到达后自动重绘：
         //    所需切片未就绪时加载，只为最近一次的字体与文字重绘一次（加载失败不重试，避免循环；
         //    连续输入时早先的加载完成后不再各自重绘）。
         const text = lines.join('');
@@ -626,8 +592,7 @@ class CinemaStudio {
     // 导出长图。移动端优先走系统分享面板：iOS/Android 浏览器对 <a download> 的
     // data: 链接普遍拦截（iOS Safari 历史上直接忽略 download 属性），而分享面板里的
     // 「存储图像 / 保存到相册」是手机上唯一稳定可靠的落盘路径；其余情况回退到 Blob
-    // 对象 URL 下载。全程不使用 canvas.toDataURL：大图会生成几十 MB 的 base64 字符串，
-    // iOS Safari 在接近画布上限时会静默返回 "data:,"，点击后毫无反应。
+    // 对象 URL 下载。仅在 toBlob 失败或超时时用 toDataURL 兜底。
     async download() {
         if (!this.originalImage) {
             this.showToast(this.t('toast_save_fail'));
@@ -636,31 +601,34 @@ class CinemaStudio {
 
         this.showToast(this.t('toast_exporting'));
 
+        const still = this.originalImage;
         await this.ensureSubtitleFont();
+        if (this.originalImage !== still) return;
         const blob = await this.canvasToBlob();
+        if (this.originalImage !== still) return;
         if (!blob) {
             this.showToast(this.t('toast_save_encode_fail'));
             return;
         }
 
         const fileName = `shadow_snap_cinema_${Date.now()}.png`;
-        const touchDevice = window.matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints || 0) > 0;
+        const touchDevice = isTouchDevice();
 
         if (touchDevice && this.hasReliableFileShare() && typeof File === 'function' && typeof navigator.canShare === 'function') {
-            const file = new File([blob], fileName, { type: 'image/png' });
-            if (navigator.canShare({ files: [file] })) {
-                try {
-                    await navigator.share({ files: [file] });
+            try {
+                const files = [new File([blob], fileName, { type: 'image/png' })];
+                if (navigator.canShare({ files })) {
+                    await navigator.share({ files });
                     this.showToast(this.t('toast_share_success'));
                     return;
-                } catch (error) {
-                    // 用户主动取消分享：静默返回，既不误报失败也不改走其他路径
-                    if (error && error.name === 'AbortError') return;
-                    // 其余失败（含手势失效、内核不支持）落到下面的浮层分支
                 }
+            } catch (error) {
+                // 主动取消时静默返回。能力检测和分享本身都可能抛错，其余错误回退到浮层。
+                if (error?.name === 'AbortError') return;
             }
         }
 
+        if (this.originalImage !== still) return;
         if (touchDevice) {
             // 触屏但拿不到系统分享（夸克、微信、UC 等内核对 navigator.share 支持不一）：
             // 改为展示浮层，提供「长按图片保存」与可点击下载两条路径——长按另存是移动端
@@ -699,27 +667,16 @@ class CinemaStudio {
     }
 
     async openSaveOverlay(blob) {
+        const still = this.originalImage;
         const inWeChat = this.isWeChatBrowser();
+        // 微信、夸克、UC 长按保存会重新读取地址，预览用 data URL。夸克、UC 的下载按钮仍用 blob。
+        const dataUrl = inWeChat || !this.hasReliableFileShare() ? await this.readAsDataUrl(blob) : null;
+        if (this.originalImage !== still) return;
+        this.closeSaveOverlay();
+        const objectUrl = inWeChat && dataUrl ? null : URL.createObjectURL(blob);
         this.saveOverlay.classList.toggle('is-wechat', inWeChat);
-
-        let objectUrl = URL.createObjectURL(blob);
-        let src = objectUrl;
-        // 微信、夸克、UC 长按保存会按图片地址重新下载，取不到 blob: 地址，预览改用内联 data URL；
-        // 下载按钮仍用 blob（夸克、UC 的程序化下载可用）。
-        if (inWeChat || !this.hasReliableFileShare()) {
-            const dataUrl = await this.readAsDataUrl(blob);
-            if (dataUrl) {
-                // 内联图片不必让内核再取一次资源，长按保存才有机会成功
-                src = dataUrl;
-                if (inWeChat) {
-                    URL.revokeObjectURL(objectUrl);
-                    objectUrl = '';
-                }
-            }
-        }
-
-        this.savePreview.src = src;
-        this.saveDownload.href = objectUrl || src;
+        this.savePreview.src = dataUrl || objectUrl;
+        this.saveDownload.href = objectUrl || dataUrl;
         this.saveDownload.download = `shadow_snap_cinema_${Date.now()}.png`;
         this.saveOverlay.classList.remove('hidden');
     }
@@ -750,6 +707,7 @@ class CinemaStudio {
                 resolve(value);
             };
             const fromDataUrl = () => {
+                if (settled) return;
                 try {
                     const dataUrl = this.canvas.toDataURL('image/png');
                     if (!dataUrl || dataUrl === 'data:,' || !dataUrl.startsWith('data:image/png')) {
@@ -789,4 +747,4 @@ class CinemaStudio {
     }
 }
 
-window.onload = () => { new CinemaStudio(); };
+if (typeof window !== 'undefined') new CinemaStudio();

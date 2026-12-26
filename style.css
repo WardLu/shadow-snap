@@ -11,12 +11,10 @@
     --studio-surface: #13161f;
     --studio-card: #1c212d;
     --studio-elevated: #252b3b;
-    --studio-hover: #31384d;
 
     /* 品牌与质感高光 */
     --cyan-glow: #38bdf8;
     --cyan-subtle: rgba(56, 189, 248, 0.16);
-    --violet-accent: #818cf8;
     --gold-film: #fbbf24;
     --emerald-status: #10b981;
 
@@ -24,12 +22,10 @@
     --text-primary: #f8fafc;        /* 对比度 ~18:1 (主标题、关键文本) */
     --text-secondary: #cbd5e1;      /* 对比度 ~11:1 (正文、选项卡、操作按钮) */
     --text-muted: #94a3b8;          /* 对比度 ~6.8:1 (辅助说明、副标题，高于 4.5:1 门禁) */
-    --text-subtle: #64748b;
 
     /* 边框与阴影 */
     --border-subtle: rgba(255, 255, 255, 0.12);
     --border-light: rgba(255, 255, 255, 0.2);
-    --border-accent: rgba(56, 189, 248, 0.5);
     --shadow-stage: 0 24px 60px -12px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.08);
     --shadow-dropdown: 0 16px 40px rgba(0, 0, 0, 0.7);
 
