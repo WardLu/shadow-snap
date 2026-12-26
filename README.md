@@ -26,12 +26,12 @@ Shadow Snap is a free web tool that turns one movie still and your lines of dial
 
 ## How it works
 
-1. You drop in a still and type your dialogue, one subtitle per line.
+1. You drop in a still and type your dialogue, one subtitle per nonblank line.
 2. The first line is drawn across the bottom of the still.
 3. For every extra line, Shadow Snap copies the bottom band of the still (as tall as the strip height you choose) and adds it underneath, then draws that line on it.
 4. You export the result as one image.
 
-The finished image is the still's height plus one strip for each line after the first. If an image is too large for the browser's canvas, Shadow Snap scales it down evenly: the limit is about 12 megapixels on phones and tablets and about 64 megapixels on desktop.
+Before scaling, the image height equals the still’s height plus one strip per nonblank line after the first. Shadow Snap scales the result proportionally to keep each side within 32,767 pixels and the total area within 12 × 1024² pixels on touch devices or 64 × 1024² on other devices.
 
 ## Features
 
@@ -39,7 +39,7 @@ The finished image is the still's height plus one strip for each line after the 
 - **Classic movie lines** to start from: Life of Pi, Interstellar, In the Mood for Love and The Truman Show.
 - **Fine control** over font, font size, strip height, side margins, text color, outline color and an optional watermark.
 - **12 interface languages**: English, Simplified Chinese, Traditional Chinese, Japanese, Korean, Spanish, Portuguese, French, German, Russian, Indonesian and Arabic.
-- **Phone friendly**: the canvas preview stays on screen while you edit. Export opens the share sheet, or shows a long-press save view in browsers that cannot share files, such as WeChat, Quark and UC.
+- **Mobile preview** stays visible while you adjust the style and collapses while you type subtitles on narrow screens. Export uses the system share sheet when available. If sharing is unavailable or fails, you can press and hold the preview to save it. Quark and UC go straight to the preview.
 - **Stills** in JPG, PNG or WebP, up to 30 MB each.
 
 ## Privacy
@@ -59,12 +59,14 @@ cd shadow-snap
 npm run preview   # http://127.0.0.1:3187
 ```
 
-The preview serves only the public site files and listens only on `127.0.0.1`.
+The preview serves only public site files and listens on `127.0.0.1`. Each language page includes the editor messages and sample lines for that language. The first language switch loads the full dictionaries and SEO module. If that request fails, the editor keeps your work and the current language.
 
-Other useful commands:
+The full CI checklist requires Git 2.36 or newer and gitleaks 8.30.1. For a quick editor check, use `npm run test:app` with Node alone.
 
 ```bash
-npm run seo:generate     # rebuild the language pages and sitemap after changing page text
+npm run test:app         # run seeded canvas fuzzing and editor regression tests
+npm run seo:generate     # regenerate language pages, editor messages, sitemap and 404
+npm run seo:check        # detect stale output without rewriting files
 npm run validate:static  # check that every page and asset reference is valid
 npm run ci:check         # run the full local check list without recording a result
 ```
@@ -80,7 +82,7 @@ npm run ci:check         # run the full local check list without recording a res
 ├── seo-content.mjs     # page copy, FAQ and metadata for every language
 ├── public/             # brand assets and self-hosted fonts
 ├── scripts/            # preview, validation, font and release scripts
-└── tests/              # SEO, release and CI contract tests
+└── tests/              # editor, SEO, release and CI tests
 ```
 
 ## Contributing

@@ -97,7 +97,8 @@ export async function validateStaticSite(repoRoot) {
     visited.add(file);
     const source = await readFile(path.join(repoRoot, file), 'utf8').catch(() => fail(`static_asset_missing:${file}`));
     const imports = /(?:^|;)\s*(?:import\s*(?:[^;]*?\s+from\s*)?|export\s+[^;]*?\s+from\s*)["']([^"']+)["']/gm;
-    for (const match of source.matchAll(imports)) {
+    const lazyImports = /\bimport\(\s*["']([^"']+)["']\s*\)/g;
+    for (const match of [...source.matchAll(imports), ...source.matchAll(lazyImports)]) {
       if (!match[1].startsWith('.')) continue;
       const asset = localAsset(path.posix.join(path.posix.dirname(file), match[1]));
       assets.add(asset);

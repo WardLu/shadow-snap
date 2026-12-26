@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { access, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
-import os from 'node:os';
+import { access, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -9,7 +8,7 @@ import { loadReleaseConfig, readValue, validateReleaseConfig } from '../../scrip
 import { admissionEnvironment } from '../../scripts/release/run-admission-commands.mjs';
 import { validateStaticSite } from '../../scripts/validate-static-site.mjs';
 import { LOCALES, SEO } from '../../seo-content.mjs';
- import { copySite } from '../seo/site-copy.mjs';
+import { copySite } from '../seo/site-copy.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const readConfig = async () =>
@@ -75,8 +74,8 @@ test('repository disables Vercel Git deployment', async () => {
 
 test('Shadow Snap static validator requires local assets and disabled Git deployment', async () => {
   const root = await copySite(repoRoot, 'shadow-static-');
-  assert.equal((await validateStaticSite(root)).status, 'passed');
-  const checked = (await validateStaticSite(root)).checkedAssets;
+  const { status, checkedAssets: checked } = await validateStaticSite(root);
+  assert.equal(status, 'passed');
   for (const asset of ['.', 'not-found.mjs', 'script.js', 'style.css', 'translations.mjs', 'seo-content.mjs', 'ja/', 'ar/', 'zh-hant/', 'public/brand_assets/shadow_snap.svg']) {
     assert.ok(checked.includes(asset), `validator tracks ${asset}`);
   }

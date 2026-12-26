@@ -46,7 +46,7 @@ function runScript({ pathname = '/', search = '', hash = '', origin = ORIGIN, re
   };
   vm.createContext(sandbox);
   vm.runInContext(source, sandbox);
-  return { replaced, assigned, touched, replacedStates, api: sandbox.ShadowSnapLocale };
+  return { replaced, assigned, touched, replacedStates };
 }
 
 test('the redirect script is a classic same-origin file that never touches storage or cookies', () => {
@@ -59,13 +59,13 @@ test('the redirect script is a classic same-origin file that never touches stora
 });
 
 test('every supported locale has the same home path as the SEO table', () => {
-  const { PATHS } = runScript().api;
-  assert.deepEqual(Object.keys(PATHS).sort(), [...LOCALES].sort());
-  for (const locale of LOCALES) assert.equal(PATHS[locale], SEO[locale].path, locale);
+  for (const locale of LOCALES) {
+    const { replaced } = runScript({ languages: [locale] });
+    assert.deepEqual(replaced, locale === 'zh' ? [] : [SEO[locale].path], locale);
+  }
 });
 
-test('matchLocale maps every tag in the brief and rejects the rest', () => {
-  const { matchLocale } = runScript().api;
+test('the redirect maps language tags and skips unsupported values', () => {
   const cases = {
     'zh-Hant': 'zh-hant', 'zh-TW': 'zh-hant', 'zh-HK': 'zh-hant', 'zh-MO': 'zh-hant', 'zh-Hant-TW': 'zh-hant',
     'ZH-TW': 'zh-hant', 'ZH-hant-hk': 'zh-hant',
@@ -74,16 +74,17 @@ test('matchLocale maps every tag in the brief and rejects the rest', () => {
     'pt-PT': 'pt', 'fr-CA': 'fr', 'es-419': 'es', 'en-US': 'en', ja: 'ja', 'ja-JP': 'ja', 'ar-EG': 'ar',
     hi: null, th: null, 'sr-Latn': null, '': null, '!!': null,
   };
-  for (const [tag, expected] of Object.entries(cases)) assert.equal(matchLocale(tag), expected, tag);
+  for (const [tag, expected] of Object.entries(cases)) {
+    const { replaced } = runScript({ languages: [tag, 'de'] });
+    assert.deepEqual(replaced, expected === 'zh' ? [] : [SEO[expected ?? 'de'].path], tag);
+  }
 });
 
-test('resolveLocale keeps browser order and falls back to English when nothing matches', () => {
-  const { resolveLocale } = runScript().api;
-  assert.equal(resolveLocale(['hi', 'ja-JP', 'zh-TW']), 'ja');
-  assert.equal(resolveLocale(['zh-TW', 'ja-JP']), 'zh-hant');
-  assert.equal(resolveLocale(['xx-YY', 'pt-PT']), 'pt');
-  assert.equal(resolveLocale(['hi', 'th']), 'en');
-  assert.equal(resolveLocale([]), 'en');
+test('the redirect keeps browser order and falls back to English when nothing matches', () => {
+  for (const [languages, target] of [
+    [['hi', 'ja-JP', 'zh-TW'], '/ja/'], [['zh-TW', 'ja-JP'], '/zh-hant/'],
+    [['xx-YY', 'pt-PT'], '/pt/'], [['hi', 'th'], '/en/'], [[], '/en/'],
+  ]) assert.deepEqual(runScript({ languages }).replaced, [target]);
 });
 
 test('a direct visit to the root moves to the matched locale home and stays for the root language', () => {
@@ -189,12 +190,6 @@ test('only a same-site visit to the bare root is marked; direct visits, external
   assert.deepEqual(runScript({ referrer: '', languages: ['ja'] }).replacedStates, []);
   assert.deepEqual(runScript({ referrer: 'https://www.google.com/', languages: ['ja'] }).replacedStates, []);
   assert.deepEqual(runScript({ userAgent: CRAWLER_AGENTS[0], referrer: `${ORIGIN}/`, languages: ['ja'] }).replacedStates, []);
-});
-
-test('the language switcher pushes the same mark when it moves to the root', async () => {
-  const scriptJs = await readFile(path.join(repoRoot, 'script.js'), 'utf8');
-  assert.match(scriptJs, /const state = SEO\[lang\]\.path === '\/' \? \{ shadowLocaleChosen: true \} : null;/);
-  assert.match(scriptJs, /history\.pushState\(state, '', SEO\[lang\]\.path/);
 });
 
 test('an external, foreign-scheme, look-alike or missing referrer is treated as a direct visit', () => {

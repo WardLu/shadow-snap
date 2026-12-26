@@ -20,7 +20,7 @@ test('local checklist includes every admission command instead of a copy', () =>
 
 test('every node test suite in the repository is in the local checklist', () => {
   const globs = checks.filter(check => check.argv[0] === 'node' && check.argv[1] === '--test').flatMap(check => check.argv.slice(2));
-  for (const glob of ['tests/release/contracts/*.test.mjs', 'tests/release/repository-config.test.mjs', 'tests/seo/*.test.mjs', 'tests/ci/*.test.mjs']) {
+  for (const glob of ['tests/release/contracts/*.test.mjs', 'tests/release/repository-config.test.mjs', 'tests/app/*.test.mjs', 'tests/seo/*.test.mjs', 'tests/ci/*.test.mjs']) {
     assert.ok(globs.includes(glob), glob);
   }
 });
