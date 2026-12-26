@@ -27,6 +27,14 @@ Release notes for each published version of Shadow Snap (影瞬), a tool that tu
 
 - The font, structured data and release script changes above were already live before this version without a version bump. v1.5.4 records them.
 
+### Maintenance update (2026-12-26)
+
+- Each language page includes the editor messages it needs. The full translation and SEO modules load on the first language switch. Local measurements put initial JavaScript at 11,872 gzip bytes, down from 56,964 bytes.
+- Fixed missing feedback for invalid images, stale images that reappeared after clearing or replacing them, missing subtitles on narrow images, and export failures on very tall canvases. Export now scales proportionally to fit both the area limit and a 32,767-pixel limit per side. Mobile export falls back to the save panel if the file-sharing check throws.
+- Added seeded canvas fuzz tests and editor regression tests. Release contract tests now handle paths with spaces and quotes and read fewer resources in failure cases. Production verification still checks the full asset list.
+- Added a sitemap `lastmod` derived from the content date for each URL, a Quick flomo link in the footer, and ByteDance verification for both domains.
+- Updated the release workflow to upload a snapshot of the pinned commit, check available disk space before admission, and submit the sitemap URLs to IndexNow after production verification. The local gate can reuse a recent history scan when the scanner, settings, and recorded history remain eligible.
+
 ## v1.5.3 - 2026-11-07
 
 ### Changed
