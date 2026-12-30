@@ -13,15 +13,23 @@ const BROWSER ='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.
 
 // Runs the real classic script in a fresh context. It records every location.replace and location.assign call,
 // and every storage or cookie access, so the tests can check what the script does and what it must not touch.
-function runScript({ pathname = '/', search = '', hash = '', origin = ORIGIN, referrer = '', userAgent = BROWSER, languages, language, state = null } = {}) {
+function runScript({ pathname = '/', search = '', hash = '', origin = ORIGIN, referrer = '', userAgent = BROWSER, languages, language, state = null, denyHistory = false } = {}) {
   const replaced = [];
   const replacedStates = [];
-  // history.state 的替身：只记录 replaceState 写入的内容，用来断言标记。
+  const replacedStateUrls = [];
   const historyStub = {
     state,
     // 复制一份到当前 realm：沙箱里的对象原型不同，deepStrictEqual 会因此判不等。
-    replaceState(next) { replacedStates.push(JSON.parse(JSON.stringify(next))); historyStub.state = next; },
+    replaceState(next, _unused, url) {
+      if (denyHistory) throw new Error('History blocked');
+      replacedStates.push(JSON.parse(JSON.stringify(next)));
+      replacedStateUrls.push(url);
+      historyStub.state = next;
+    },
   };
+  if (denyHistory === 'read') {
+    Object.defineProperty(historyStub, 'state', { get() { throw new Error('History read blocked'); } });
+  }
   const assigned = [];
   const touched = [];
   const storage = (name) => ({
@@ -37,6 +45,7 @@ function runScript({ pathname = '/', search = '', hash = '', origin = ORIGIN, re
   };
   const sandbox = {
     URL,
+    URLSearchParams,
     history: historyStub,
     location: { pathname, search, hash, origin, replace: (url) => replaced.push(url), assign: (url) => assigned.push(url) },
     navigator: { userAgent, languages, language },
@@ -44,9 +53,10 @@ function runScript({ pathname = '/', search = '', hash = '', origin = ORIGIN, re
     localStorage: storage('localStorage'),
     sessionStorage: storage('sessionStorage'),
   };
+  sandbox.window = sandbox;
   vm.createContext(sandbox);
   vm.runInContext(source, sandbox);
-  return { replaced, assigned, touched, replacedStates };
+  return { replaced, assigned, touched, replacedStates, replacedStateUrls };
 }
 
 test('the redirect script is a classic same-origin file that never touches storage or cookies', () => {
@@ -110,10 +120,59 @@ test('navigator.language is used when navigator.languages is empty', () => {
   assert.deepEqual(runScript({ languages: [] }).replaced, ['/en/']);
 });
 
-test('only the bare root is checked, and query and hash survive the redirect', () => {
+test('only the bare root redirects, and unrelated query and hash survive the redirect', () => {
   assert.deepEqual(runScript({ pathname: '/en/', languages: ['ja'] }).replaced, []);
   assert.deepEqual(runScript({ pathname: '/ja/', languages: ['en'] }).replaced, []);
   assert.deepEqual(runScript({ pathname: '/', languages: ['ja'], search: '?utm=1', hash: '#faq' }).replaced, ['/ja/?utm=1#faq']);
+});
+
+test('direct visits remove each known directory ref on the root and localized pages', () => {
+  for (const ref of ['watcha.cn', 'curlship', 'xinquji', 'fazier', 'hackstack', 'launch-list', 'launchbuck', 'launchitx', 'submithunt', 'producthunt']) {
+    const visit = runScript({ search: `?ref=${ref}`, hash: '#faq', languages: ['zh-CN'] });
+    assert.deepEqual(visit.replaced, []);
+    assert.deepEqual(visit.replacedStateUrls, ['/#faq'], ref);
+    assert.deepEqual(visit.replacedStates, [null], ref);
+  }
+  for (const locale of LOCALES.filter(locale => locale !== 'zh')) {
+    const pathname = SEO[locale].path;
+    const state = { keep: 1 };
+    const visit = runScript({ pathname, search: '?ref=fazier', state, languages: ['zh-CN'] });
+    assert.deepEqual(visit.replaced, [], locale);
+    assert.deepEqual(visit.replacedStateUrls, [pathname], locale);
+    assert.deepEqual(visit.replacedStates, [state], locale);
+  }
+});
+
+test('automatic redirect drops directory refs while preserving the original spelling and order of the other parameters', () => {
+  const kept = 'ref=invite-7&ref=Fazier&ref=fazier.com&ref=fazier+&Ref=fazier&?ref=fazier&utm_source=producthunt&gclid=123&mode=a%20b&mode=%2f&flag';
+  const visit = runScript({
+    languages: ['ja'],
+    search: `?ref=fazier&${kept}&%72ef=%70roducthunt`,
+    hash: '#faq?ref=xinquji',
+  });
+  assert.deepEqual(visit.replaced, [`/ja/?${kept}#faq?ref=xinquji`]);
+  assert.deepEqual(visit.replacedStateUrls, []);
+});
+
+test('history restrictions never interrupt a localized visit or redirect the visitor elsewhere', () => {
+  for (const denyHistory of ['write', 'read']) {
+    const visit = runScript({ pathname: '/en/', search: '?ref=fazier', denyHistory });
+    assert.deepEqual(visit.replaced, []);
+    assert.deepEqual(visit.replacedStateUrls, []);
+  }
+});
+
+test('ordinary URLs and non-home paths incur no history write', () => {
+  const cases = [
+    { pathname: '/', search: '?utm_source=fazier&invite=abc&ref=partner', languages: ['zh-CN'] },
+    { pathname: '/en/', search: '?ref=&utm_medium=cpc&fbclid=123' },
+    { pathname: '/en/missing/', search: '?ref=fazier', languages: ['ja'] },
+  ];
+  for (const options of cases) {
+    const visit = runScript(options);
+    assert.deepEqual(visit.replacedStateUrls, [], options.pathname);
+    assert.deepEqual(visit.replaced, [], options.pathname);
+  }
 });
 
 // 规格第 5 条（2026-11-02 收窄）：这些 UA 必须判为爬虫，不跳转。
@@ -190,6 +249,21 @@ test('only a same-site visit to the bare root is marked; direct visits, external
   assert.deepEqual(runScript({ referrer: '', languages: ['ja'] }).replacedStates, []);
   assert.deepEqual(runScript({ referrer: 'https://www.google.com/', languages: ['ja'] }).replacedStates, []);
   assert.deepEqual(runScript({ userAgent: CRAWLER_AGENTS[0], referrer: `${ORIGIN}/`, languages: ['ja'] }).replacedStates, []);
+});
+
+test('root cleanup preserves history state and the existing manual language choice', () => {
+  const state = { keep: { draft: 1 } };
+  const visit = runScript({ search: '?ref=fazier&ref=invite-7', referrer: `${ORIGIN}/ja/`, languages: ['ja'], state });
+  assert.deepEqual(visit.replaced, []);
+  assert.deepEqual(visit.replacedStateUrls, ['/?ref=invite-7']);
+  assert.deepEqual(visit.replacedStates, [{ ...state, shadowLocaleChosen: true }]);
+
+  const refresh = runScript({
+    search: '?ref=fazier', languages: ['ja'], state: { ...state, shadowLocaleChosen: true },
+  });
+  assert.deepEqual(refresh.replaced, []);
+  assert.deepEqual(refresh.replacedStateUrls, ['/']);
+  assert.deepEqual(refresh.replacedStates, [{ ...state, shadowLocaleChosen: true }]);
 });
 
 test('an external, foreign-scheme, look-alike or missing referrer is treated as a direct visit', () => {

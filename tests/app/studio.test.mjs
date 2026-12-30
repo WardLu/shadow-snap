@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import vm from 'node:vm';
 import { CinemaStudio } from '../../script.js';
 
 function stubGlobal(t, key, value) {
@@ -127,6 +129,37 @@ test('only the latest language choice pushes history, and back preserves the edi
   assert.equal(pushes.length, 1);
   await app.changeLanguage('ar');
   assert.deepEqual(pushes[1], [null, '', '/ar/?utm=1#guide']);
+  assert.equal(app.textInput.value, 'draft');
+});
+
+test('manual language switches omit directory refs and preserve query, hash and editor history', async t => {
+  const redirect = await readFile(new URL('../../locale-redirect.js', import.meta.url), 'utf8');
+  const location = { pathname: '/en/', search: '', hash: '#guide' };
+  const state = { keep: { draft: 1 } };
+  const pushes = [];
+  const history = { state, pushState: (...args) => pushes.push(args) };
+  const head = vm.createContext({ URLSearchParams, location, history });
+  head.window = head;
+  vm.runInContext(redirect, head);
+  stubGlobal(t, 'shadowSnapCleanDirectorySearch', head.shadowSnapCleanDirectorySearch);
+  stubGlobal(t, 'location', location);
+  stubGlobal(t, 'history', history);
+  // A query on an existing entry must also be filtered when the editor switches language.
+  location.search = '?ref=producthunt&ref=invite-7&invite=abc&utm_campaign=a%20b&msclkid=123&mode=preview';
+
+  const app = studio();
+  app.copy = { locale: 'en' };
+  app.langSelect = {};
+  app.applyLanguage = () => {};
+  app.textInput.value = 'draft';
+  await app.changeLanguage('zh');
+  assert.deepEqual(pushes, [[
+    { shadowLocaleChosen: true }, '', '/?ref=invite-7&invite=abc&utm_campaign=a%20b&msclkid=123&mode=preview#guide',
+  ]]);
+  assert.equal(history.state, state);
+  await app.changeLanguage();
+  assert.equal(app.langSelect.value, 'en');
+  assert.equal(pushes.length, 1);
   assert.equal(app.textInput.value, 'draft');
 });
 

@@ -323,7 +323,8 @@ export class CinemaStudio {
         const path = seo.SEO[lang].path;
         if (requested && location.pathname !== path) {
             const state = path === '/' ? { shadowLocaleChosen: true } : null;
-            history.pushState(state, '', path + location.search + location.hash);
+            const search = globalThis.shadowSnapCleanDirectorySearch?.(location.search) ?? location.search;
+            history.pushState(state, '', path + search + location.hash);
         }
         this.copy = translations.editorCopy(lang);
         this.langSelect.value = lang;
